@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -72,7 +73,7 @@ public class TestimonyServiceImpl implements TestimonyService {
                             .withWitnessFullName(witness.getFullName())
                             .withExecutionFactId(executionFactId)
                             .withTemplateName(templateName)
-                            .withTimestamp(t.getTestifiedAt())
+                            .withTimestamp(t.getTestifiedAt().atZone(ZoneOffset.UTC))
                             .build();
                 }).toList();
     }

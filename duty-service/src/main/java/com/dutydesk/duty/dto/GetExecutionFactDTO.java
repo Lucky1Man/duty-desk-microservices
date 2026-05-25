@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,8 +15,8 @@ import java.util.UUID;
 @AllArgsConstructor
 public class GetExecutionFactDTO {
     private UUID id;
-    private LocalDateTime startTime;
-    private LocalDateTime finishTime;
+    private ZonedDateTime startTime;
+    private ZonedDateTime finishTime;
     private UUID executorId;
     private String executorEmail;
     private String executorFullName;

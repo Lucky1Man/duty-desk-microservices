@@ -1,5 +1,7 @@
 package com.dutydesk.auth.service;
 
+import com.dutydesk.auth.client.ParticipantServiceClient;
+import com.dutydesk.auth.client.dto.ParticipantDTO;
 import com.dutydesk.auth.dto.AuthRequestDTO;
 import com.dutydesk.auth.dto.AuthResponseDTO;
 import com.dutydesk.auth.repository.CredentialRepository;
@@ -17,6 +19,7 @@ public class AuthenticationService {
     private final CredentialUserDetailsService userDetailsService;
     private final JwtService jwtService;
     private final CredentialRepository credentialRepository;
+    private final ParticipantServiceClient participantServiceClient;
 
     public AuthResponseDTO authenticate(AuthRequestDTO request) {
         authenticationManager.authenticate(
@@ -27,10 +30,16 @@ public class AuthenticationService {
         String role = credentialRepository.findByEmail(request.getEmail())
                 .map(c -> c.getRole())
                 .orElse("PARTICIPANT");
+
+        ParticipantDTO participant = participantServiceClient.getParticipantByEmail(
+                request.getEmail(), "Bearer " + token);
+
         return AuthResponseDTO.builder()
-                .withToken(token)
+                .withId(participant.getId())
+                .withFullName(participant.getFullName())
                 .withEmail(request.getEmail())
                 .withRole(role)
+                .withJwt(token)
                 .build();
     }
 }

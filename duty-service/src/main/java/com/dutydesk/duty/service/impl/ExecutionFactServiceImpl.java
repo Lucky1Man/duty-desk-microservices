@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.UUID;
@@ -186,14 +187,14 @@ public class ExecutionFactServiceImpl implements ExecutionFactService {
                             .withWitnessFullName(witness.getFullName())
                             .withExecutionFactId(fact.getId())
                             .withTemplateName(fact.getTemplate() != null ? fact.getTemplate().getName() : null)
-                            .withTimestamp(t.getTestifiedAt())
+                            .withTimestamp(t.getTestifiedAt().atZone(ZoneOffset.UTC))
                             .build();
                 }).toList();
 
         return GetExecutionFactDTO.builder()
                 .withId(fact.getId())
-                .withStartTime(fact.getStartTime())
-                .withFinishTime(fact.getFinishTime())
+                .withStartTime(fact.getStartTime().atZone(ZoneOffset.UTC))
+                .withFinishTime(fact.getFinishTime() != null ? fact.getFinishTime().atZone(ZoneOffset.UTC) : null)
                 .withExecutorId(fact.getExecutorId())
                 .withExecutorEmail(executor.getEmail())
                 .withExecutorFullName(executor.getFullName())

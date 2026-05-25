@@ -5,3 +5,4 @@ target/
 .idea/
 *.iml
 .DS_Store
+docker-compose.override.yml

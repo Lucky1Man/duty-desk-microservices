@@ -16,4 +16,5 @@ public class GetParticipantDTO {
     private String fullName;
     private String email;
     private String role;
+    private String jwt;
 }
