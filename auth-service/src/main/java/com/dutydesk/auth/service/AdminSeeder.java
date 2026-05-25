@@ -1,6 +1,7 @@
 package com.dutydesk.auth.service;
 
 import com.dutydesk.auth.entity.Credential;
+import com.dutydesk.auth.entity.Role;
 import com.dutydesk.auth.repository.CredentialRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +29,7 @@ public class AdminSeeder implements ApplicationRunner {
             credentialRepository.save(Credential.builder()
                     .withEmail(adminEmail)
                     .withPasswordHash(passwordEncoder.encode(adminPassword))
-                    .withRole("ADMIN")
+                    .withRole(Role.ADMIN)
                     .build());
         }
     }

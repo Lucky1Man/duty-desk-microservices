@@ -4,6 +4,7 @@ import com.dutydesk.auth.client.ParticipantServiceClient;
 import com.dutydesk.auth.client.dto.ParticipantDTO;
 import com.dutydesk.auth.dto.AuthRequestDTO;
 import com.dutydesk.auth.dto.AuthResponseDTO;
+import com.dutydesk.auth.entity.Role;
 import com.dutydesk.auth.repository.CredentialRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -27,9 +28,9 @@ public class AuthenticationService {
         );
         UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
         String token = jwtService.generateToken(userDetails);
-        String role = credentialRepository.findByEmail(request.getEmail())
+        Role role = credentialRepository.findByEmail(request.getEmail())
                 .map(c -> c.getRole())
-                .orElse("PARTICIPANT");
+                .orElse(Role.PARTICIPANT);
 
         ParticipantDTO participant = participantServiceClient.getParticipantByEmail(
                 request.getEmail(), "Bearer " + token);

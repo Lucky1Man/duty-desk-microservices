@@ -2,6 +2,8 @@ package com.dutydesk.auth.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -38,8 +40,9 @@ public class Credential {
     @Column(name = "password_hash", nullable = false, columnDefinition = "varchar(60)")
     private String passwordHash;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, columnDefinition = "varchar(50)")
-    private String role;
+    private Role role;
 
     @Version
     private Long version;

@@ -23,7 +23,7 @@ public class CredentialUserDetailsService implements UserDetailsService {
                 .map(c -> new User(
                         c.getEmail(),
                         c.getPasswordHash(),
-                        List.of(new SimpleGrantedAuthority("ROLE_" + c.getRole()))
+                        List.of(new SimpleGrantedAuthority(c.getRole().getAuthority()))
                 ))
                 .orElseThrow(() -> new UsernameNotFoundException("Email or password are not correct"));
     }

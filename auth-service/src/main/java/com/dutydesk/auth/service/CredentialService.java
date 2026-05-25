@@ -3,6 +3,7 @@ package com.dutydesk.auth.service;
 import com.dutydesk.auth.dto.ChangePasswordDTO;
 import com.dutydesk.auth.dto.CreateCredentialDTO;
 import com.dutydesk.auth.entity.Credential;
+import com.dutydesk.auth.entity.Role;
 import com.dutydesk.auth.exception.ServiceException;
 import com.dutydesk.auth.repository.CredentialRepository;
 import jakarta.transaction.Transactional;
@@ -28,7 +29,7 @@ public class CredentialService {
         Credential credential = Credential.builder()
                 .withEmail(dto.getEmail())
                 .withPasswordHash(passwordEncoder.encode(dto.getPassword()))
-                .withRole(dto.getRole() != null ? dto.getRole() : "PARTICIPANT")
+                .withRole(dto.getRole() != null ? Role.valueOf(dto.getRole()) : Role.PARTICIPANT)
                 .build();
         return credentialRepository.save(credential).getId();
     }
