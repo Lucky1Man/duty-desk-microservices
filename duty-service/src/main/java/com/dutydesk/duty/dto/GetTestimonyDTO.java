@@ -19,5 +19,5 @@ public class GetTestimonyDTO {
     private String witnessFullName;
     private UUID executionFactId;
     private String templateName;
-    private LocalDateTime testifiedAt;
+    private LocalDateTime timestamp;
 }

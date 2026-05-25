@@ -72,7 +72,7 @@ public class TestimonyServiceImpl implements TestimonyService {
                             .withWitnessFullName(witness.getFullName())
                             .withExecutionFactId(executionFactId)
                             .withTemplateName(templateName)
-                            .withTestifiedAt(t.getTestifiedAt())
+                            .withTimestamp(t.getTestifiedAt())
                             .build();
                 }).toList();
     }

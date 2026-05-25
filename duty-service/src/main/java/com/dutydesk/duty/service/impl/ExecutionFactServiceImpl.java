@@ -186,7 +186,7 @@ public class ExecutionFactServiceImpl implements ExecutionFactService {
                             .withWitnessFullName(witness.getFullName())
                             .withExecutionFactId(fact.getId())
                             .withTemplateName(fact.getTemplate() != null ? fact.getTemplate().getName() : null)
-                            .withTestifiedAt(t.getTestifiedAt())
+                            .withTimestamp(t.getTestifiedAt())
                             .build();
                 }).toList();
 
