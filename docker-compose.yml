@@ -1,0 +1,121 @@
+version: '3.8'
+
+services:
+
+  # ── Databases ──────────────────────────────────────────────────────────────
+
+  auth-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+      - ./init-db/auth-db-init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  participant-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: participant_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - participant-db-data:/var/lib/postgresql/data
+      - ./init-db/participant-db-init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  duty-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: duty_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - duty-db-data:/var/lib/postgresql/data
+      - ./init-db/duty-db-init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Services ───────────────────────────────────────────────────────────────
+
+  auth-service:
+    build: ./auth-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      DB_HOST: auth-db
+      DB_NAME: auth_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@dutydesk.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin1-}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    expose:
+      - "8081"
+
+  participant-service:
+    build: ./participant-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      DB_HOST: participant-db
+      DB_NAME: participant_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      AUTH_SERVICE_URL: http://auth-service:8081
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@dutydesk.com}
+    depends_on:
+      participant-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    expose:
+      - "8082"
+
+  duty-service:
+    build: ./duty-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      DB_HOST: duty-db
+      DB_NAME: duty_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      PARTICIPANT_SERVICE_URL: http://participant-service:8082
+    depends_on:
+      duty-db:
+        condition: service_healthy
+      participant-service:
+        condition: service_started
+    expose:
+      - "8083"
+
+  # ── Gateway ────────────────────────────────────────────────────────────────
+
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - participant-service
+      - duty-service
+
+volumes:
+  auth-db-data:
+  participant-db-data:
+  duty-db-data:
