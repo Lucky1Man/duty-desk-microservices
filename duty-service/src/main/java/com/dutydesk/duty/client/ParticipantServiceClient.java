@@ -2,6 +2,8 @@ package com.dutydesk.duty.client;
 
 import com.dutydesk.duty.client.dto.ParticipantDTO;
 import com.dutydesk.duty.exception.ParticipantNotFoundException;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
@@ -16,8 +18,11 @@ import java.util.UUID;
 public class ParticipantServiceClient {
 
     private final RestClient restClient;
+    private final MeterRegistry meterRegistry;
 
-    public ParticipantServiceClient(@Value("${app.participant-service.url}") String baseUrl) {
+    public ParticipantServiceClient(@Value("${app.participant-service.url}") String baseUrl,
+                                    MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestInterceptor((request, body, execution) -> {
@@ -36,13 +41,18 @@ public class ParticipantServiceClient {
     }
 
     public ParticipantDTO getParticipant(UUID participantId) {
-        return restClient.get()
-                .uri("/api/v1/participants/{id}", participantId)
-                .retrieve()
-                .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
-                    throw new ParticipantNotFoundException(participantId);
-                })
-                .body(ParticipantDTO.class);
+        Timer.Sample sample = Timer.start(meterRegistry);
+        try {
+            return restClient.get()
+                    .uri("/api/v1/participants/{id}", participantId)
+                    .retrieve()
+                    .onStatus(HttpStatusCode::is4xxClientError, (req, res) -> {
+                        throw new ParticipantNotFoundException(participantId);
+                    })
+                    .body(ParticipantDTO.class);
+        } finally {
+            sample.stop(meterRegistry.timer("participant.service.call", "operation", "getParticipant"));
+        }
     }
 
     public ParticipantDTO getParticipantByEmail(String email) {

@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: auth-service
+    static_configs:
+      - targets: ['auth-service:8081']
+    metrics_path: /actuator/prometheus
+
+  - job_name: participant-service
+    static_configs:
+      - targets: ['participant-service:8082']
+    metrics_path: /actuator/prometheus
+
+  - job_name: duty-service
+    static_configs:
+      - targets: ['duty-service:8083']
+    metrics_path: /actuator/prometheus

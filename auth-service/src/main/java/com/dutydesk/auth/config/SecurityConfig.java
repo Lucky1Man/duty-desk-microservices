@@ -30,6 +30,7 @@ public class SecurityConfig {
                         // Internal: credential management (not exposed via Nginx)
                         .requestMatchers("/api/v1/credentials/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/actuator/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
