@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -40,6 +41,7 @@ public class ParticipantServiceClient {
                 .build();
     }
 
+    @Cacheable("participantsById")
     public ParticipantDTO getParticipant(UUID participantId) {
         Timer.Sample sample = Timer.start(meterRegistry);
         try {
@@ -55,6 +57,7 @@ public class ParticipantServiceClient {
         }
     }
 
+    @Cacheable("participantsByEmail")
     public ParticipantDTO getParticipantByEmail(String email) {
         return restClient.get()
                 .uri("/api/v1/participants/{identifier}", email)
