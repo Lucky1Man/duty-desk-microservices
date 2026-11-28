@@ -1,0 +1,64 @@
+# Every value comes from an environment variable. Defaults are only for local development.
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: identity-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:identity}
+    username: ${DB_USER:identity}
+    password: ${DB_PASSWORD:identity}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # The outbox relay waits for broker confirms before it deletes relayed events.
+    publisher-confirm-type: simple
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens are verified with the public key; only this service also holds the private key.
+          public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:/run/keys/public/jwt-public.pem}
+
+jwt:
+  private-key-location: ${JWT_PRIVATE_KEY_LOCATION:file:/run/keys/private/jwt-private.pem}
+  issuer: ${JWT_ISSUER:dutydesk-identity}
+  time-to-live: ${JWT_TIME_TO_LIVE:PT18H}
+
+outbox:
+  exchange: ${OUTBOX_EXCHANGE:identity.events}
+  sweep-interval-ms: ${OUTBOX_SWEEP_INTERVAL_MS:1000}
+  batch-size: ${OUTBOX_BATCH_SIZE:100}
+
+# Accounts created on startup when the variables are set. Leave them empty to skip seeding.
+seed:
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    full-name: ${ADMIN_FULL_NAME:System Administrator}
+  guest:
+    email: ${GUEST_EMAIL:}
+    password: ${GUEST_PASSWORD:}
+    full-name: ${GUEST_FULL_NAME:Guest Viewer}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  metrics:
+    tags:
+      service: identity-service
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

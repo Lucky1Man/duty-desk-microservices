@@ -1,0 +1,11 @@
+# Test overlay for the contract tests (monolith/contract-tests). Adds the known test accounts:
+#   admin@dutydesk.com / Admin1-   (ADMIN)
+#   guest@dutydesk.com / Guest1-   (GUEST, used to check masked responses)
+# Usage:  docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+services:
+  identity-service:
+    environment:
+      ADMIN_EMAIL: admin@dutydesk.com
+      ADMIN_PASSWORD: Admin1-
+      GUEST_EMAIL: guest@dutydesk.com
+      GUEST_PASSWORD: Guest1-

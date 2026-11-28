@@ -1,0 +1,25 @@
+{
+  "exchanges": [
+    {"name": "identity.events", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false,
+     "internal": false, "arguments": {}},
+    {"name": "catalog.events", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false,
+     "internal": false, "arguments": {}},
+    {"name": "execution.dead-letters", "vhost": "/", "type": "fanout", "durable": true, "auto_delete": false,
+     "internal": false, "arguments": {}}
+  ],
+  "queues": [
+    {"name": "execution.participant-events", "vhost": "/", "durable": true, "auto_delete": false,
+     "arguments": {"x-dead-letter-exchange": "execution.dead-letters"}},
+    {"name": "execution.template-events", "vhost": "/", "durable": true, "auto_delete": false,
+     "arguments": {"x-dead-letter-exchange": "execution.dead-letters"}},
+    {"name": "execution.dead-letters", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {}}
+  ],
+  "bindings": [
+    {"source": "identity.events", "vhost": "/", "destination": "execution.participant-events",
+     "destination_type": "queue", "routing_key": "participant.#", "arguments": {}},
+    {"source": "catalog.events", "vhost": "/", "destination": "execution.template-events",
+     "destination_type": "queue", "routing_key": "template.#", "arguments": {}},
+    {"source": "execution.dead-letters", "vhost": "/", "destination": "execution.dead-letters",
+     "destination_type": "queue", "routing_key": "", "arguments": {}}
+  ]
+}

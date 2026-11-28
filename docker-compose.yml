@@ -1,150 +1,225 @@
-version: '3.8'
+# DutyDesk, microservices split by bounded context (DDD).
+#   identity-service   accounts, login, JWT signing        /api/v1/auth, /api/v1/participants
+#   catalog-service    duty templates                      /api/v1/templates
+#   execution-service  execution facts and testimonies     /api/v1/execution-facts
+# No service calls another one. Identity and catalog publish events (transactional outbox -> RabbitMQ);
+# execution keeps read-only replicas of the data it needs.
+#
+# Usage:  docker compose up -d --build --wait
+# Tests:  docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+name: dutydesk-ddd
+
+x-service-healthcheck: &service-healthcheck
+  test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health | grep -q UP"]
+  interval: 3s
+  timeout: 3s
+  retries: 60
+
+x-db-healthcheck: &db-healthcheck
+  interval: 2s
+  timeout: 5s
+  retries: 30
 
 services:
 
-  # ── Databases ──────────────────────────────────────────────────────────────
-
-  auth-db:
-    image: postgres:16
-    environment:
-      POSTGRES_DB: auth_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+  # One-shot job: creates the RS256 key pair on first start. The private key goes to a volume that only
+  # identity-service mounts; the public key goes to a second volume that every service mounts.
+  # (The postgres image is used only because it ships the openssl tool and is pulled anyway.)
+  jwt-keys:
+    image: postgres:15
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if [ ! -f /keys/private/jwt-private.pem ]; then
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /keys/private/jwt-private.pem
+          openssl pkey -in /keys/private/jwt-private.pem -pubout -out /keys/public/jwt-public.pem
+          chmod 644 /keys/private/jwt-private.pem /keys/public/jwt-public.pem
+          echo "JWT key pair created"
+        fi
     volumes:
-      - auth-db-data:/var/lib/postgresql/data
-      - ./init-db/auth-db-init.sql:/docker-entrypoint-initdb.d/init.sql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      - jwt-private-key:/keys/private
+      - jwt-public-key:/keys/public
 
-  participant-db:
-    image: postgres:16
+  # ---- Databases: one PostgreSQL 15 per service ---------------------------------------------------------
+
+  identity-db:
+    image: postgres:15
     environment:
-      POSTGRES_DB: participant_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: identity
+      POSTGRES_USER: ${IDENTITY_DB_USER:-identity}
+      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity}
     volumes:
-      - participant-db-data:/var/lib/postgresql/data
-      - ./init-db/participant-db-init.sql:/docker-entrypoint-initdb.d/init.sql
+      - identity-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      <<: *db-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
 
-  duty-db:
-    image: postgres:16
+  catalog-db:
+    image: postgres:15
     environment:
-      POSTGRES_DB: duty_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: catalog
+      POSTGRES_USER: ${CATALOG_DB_USER:-catalog}
+      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog}
     volumes:
-      - duty-db-data:/var/lib/postgresql/data
-      - ./init-db/duty-db-init.sql:/docker-entrypoint-initdb.d/init.sql
+      - catalog-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      <<: *db-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
 
-  # ── Services ───────────────────────────────────────────────────────────────
-
-  auth-service:
-    build: ./auth-service
+  execution-db:
+    image: postgres:15
     environment:
-      JWT_SECRET: ${JWT_SECRET:-9A4B7E2D1F8C63A0E5D9B2C4F7A813E6B0CD5F82A6E94D7B3C1A8F5E7B9D2C4A}
-      DB_HOST: auth-db
-      DB_NAME: auth_db
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@dutydesk.com}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin1-}
-      PARTICIPANT_SERVICE_URL: http://participant-service:8082
-    depends_on:
-      auth-db:
-        condition: service_healthy
-    expose:
-      - "8081"
+      POSTGRES_DB: execution
+      POSTGRES_USER: ${EXECUTION_DB_USER:-execution}
+      POSTGRES_PASSWORD: ${EXECUTION_DB_PASSWORD:-execution}
+    volumes:
+      - execution-db-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *db-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
 
-  participant-service:
-    build: ./participant-service
+  # ---- Message broker -----------------------------------------------------------------------------------
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
     environment:
-      JWT_SECRET: ${JWT_SECRET:-9A4B7E2D1F8C63A0E5D9B2C4F7A813E6B0CD5F82A6E94D7B3C1A8F5E7B9D2C4A}
-      DB_HOST: participant-db
-      DB_NAME: participant_db
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      AUTH_SERVICE_URL: http://auth-service:8081
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@dutydesk.com}
-    depends_on:
-      participant-db:
-        condition: service_healthy
-      auth-service:
-        condition: service_started
-    expose:
-      - "8082"
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-dutydesk}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-dutydesk}
+    ports:
+      - "15672:15672"   # management UI
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
 
-  duty-service:
-    build: ./duty-service
+  # One-shot job: declares exchanges, queues and bindings before any service starts, so an event published
+  # before its consumer first started (for example the seeded admin) is queued instead of dropped as
+  # unroutable. The services declare the same objects themselves too; declaring is idempotent.
+  broker-topology:
+    image: curlimages/curl:8.10.1
+    command: >
+      -fsS -u ${RABBITMQ_USER:-dutydesk}:${RABBITMQ_PASSWORD:-dutydesk}
+      -H "content-type: application/json" -X POST --data @/topology.json
+      http://rabbitmq:15672/api/definitions
+    volumes:
+      - ./rabbitmq/topology.json:/topology.json:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # ---- Services -----------------------------------------------------------------------------------------
+
+  identity-service:
+    build: ./identity-service
     environment:
-      JWT_SECRET: ${JWT_SECRET:-9A4B7E2D1F8C63A0E5D9B2C4F7A813E6B0CD5F82A6E94D7B3C1A8F5E7B9D2C4A}
-      DB_HOST: duty-db
-      DB_NAME: duty_db
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      PARTICIPANT_SERVICE_URL: http://participant-service:8082
+      DB_HOST: identity-db
+      DB_NAME: identity
+      DB_USER: ${IDENTITY_DB_USER:-identity}
+      DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-dutydesk}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-dutydesk}
+      JWT_PRIVATE_KEY_LOCATION: file:/run/keys/private/jwt-private.pem
+      JWT_PUBLIC_KEY_LOCATION: file:/run/keys/public/jwt-public.pem
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - jwt-private-key:/run/keys/private:ro
+      - jwt-public-key:/run/keys/public:ro
     depends_on:
-      duty-db:
+      jwt-keys:
+        condition: service_completed_successfully
+      identity-db:
         condition: service_healthy
-      participant-service:
-        condition: service_started
-    expose:
-      - "8083"
+      broker-topology:
+        condition: service_completed_successfully
+    healthcheck: *service-healthcheck
 
-  # ── Gateway ────────────────────────────────────────────────────────────────
+  catalog-service:
+    build: ./catalog-service
+    environment:
+      DB_HOST: catalog-db
+      DB_NAME: catalog
+      DB_USER: ${CATALOG_DB_USER:-catalog}
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:-catalog}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-dutydesk}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-dutydesk}
+      JWT_PUBLIC_KEY_LOCATION: file:/run/keys/public/jwt-public.pem
+    volumes:
+      - jwt-public-key:/run/keys/public:ro
+    depends_on:
+      jwt-keys:
+        condition: service_completed_successfully
+      catalog-db:
+        condition: service_healthy
+      broker-topology:
+        condition: service_completed_successfully
+    healthcheck: *service-healthcheck
+
+  execution-service:
+    build: ./execution-service
+    environment:
+      DB_HOST: execution-db
+      DB_NAME: execution
+      DB_USER: ${EXECUTION_DB_USER:-execution}
+      DB_PASSWORD: ${EXECUTION_DB_PASSWORD:-execution}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-dutydesk}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-dutydesk}
+      JWT_PUBLIC_KEY_LOCATION: file:/run/keys/public/jwt-public.pem
+      REPLICA_WAIT_TIMEOUT_MS: ${REPLICA_WAIT_TIMEOUT_MS:-2000}
+      REPLICA_WAIT_POLL_INTERVAL_MS: ${REPLICA_WAIT_POLL_INTERVAL_MS:-20}
+    volumes:
+      - jwt-public-key:/run/keys/public:ro
+    depends_on:
+      jwt-keys:
+        condition: service_completed_successfully
+      execution-db:
+        condition: service_healthy
+      broker-topology:
+        condition: service_completed_successfully
+    healthcheck: *service-healthcheck
+
+  # ---- Edge and observability ---------------------------------------------------------------------------
 
   gateway:
-    image: nginx:alpine
+    image: nginx:1.27
     ports:
-      - "80:80"
+      - "${GATEWAY_PORT:-80}:80"
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - auth-service
-      - participant-service
-      - duty-service
-
-  # ── Observability ──────────────────────────────────────────────────────────
+      identity-service:
+        condition: service_healthy
+      catalog-service:
+        condition: service_healthy
+      execution-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost/gateway/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v2.53.0
+    ports:
+      - "9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-    expose:
-      - "9090"
     depends_on:
-      - auth-service
-      - participant-service
-      - duty-service
-
-  grafana:
-    image: grafana/grafana:latest
-    ports:
-      - "3000:3000"
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD: admin
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-      - grafana-data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
-    depends_on:
-      - prometheus
+      - identity-service
+      - catalog-service
+      - execution-service
 
 volumes:
-  auth-db-data:
-  participant-db-data:
-  duty-db-data:
-  grafana-data:
+  jwt-private-key:
+  jwt-public-key:
+  identity-db-data:
+  catalog-db-data:
+  execution-db-data:
+  rabbitmq-data:

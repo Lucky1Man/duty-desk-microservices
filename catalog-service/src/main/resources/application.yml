@@ -1,0 +1,48 @@
+# Every value comes from an environment variable. Defaults are only for local development.
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: catalog-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:catalog}
+    username: ${DB_USER:catalog}
+    password: ${DB_PASSWORD:catalog}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # The outbox relay waits for broker confirms before it deletes relayed events.
+    publisher-confirm-type: simple
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens are verified with the public key published by identity-service (mounted, never fetched).
+          public-key-location: ${JWT_PUBLIC_KEY_LOCATION:file:/run/keys/public/jwt-public.pem}
+
+outbox:
+  exchange: ${OUTBOX_EXCHANGE:catalog.events}
+  sweep-interval-ms: ${OUTBOX_SWEEP_INTERVAL_MS:1000}
+  batch-size: ${OUTBOX_BATCH_SIZE:100}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, prometheus
+  metrics:
+    tags:
+      service: catalog-service
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
