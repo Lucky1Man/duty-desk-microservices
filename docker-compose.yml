@@ -98,9 +98,12 @@ services:
   # One-shot job: declares exchanges, queues and bindings before any service starts, so an event published
   # before its consumer first started (for example the seeded admin) is queued instead of dropped as
   # unroutable. The services declare the same objects themselves too; declaring is idempotent.
+  # The retries cover the few seconds in which the broker already answers its healthcheck but the management
+  # API on 15672 is not listening yet (without them a fresh `up` fails here with curl exit code 7).
   broker-topology:
     image: curlimages/curl:8.10.1
     command: >
+      --retry 30 --retry-delay 1 --retry-connrefused --retry-all-errors
       -fsS -u ${RABBITMQ_USER:-dutydesk}:${RABBITMQ_PASSWORD:-dutydesk}
       -H "content-type: application/json" -X POST --data @/topology.json
       http://rabbitmq:15672/api/definitions
