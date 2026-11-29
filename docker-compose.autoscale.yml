@@ -1,0 +1,7 @@
+# Autoscaling overlay: each execution-service instance gets at most a quarter of a CPU core, so one instance saturates
+# under high load and autoscale.py starts more. The gateway spreads requests over all instances (nginx
+# "resolve"), Prometheus scrapes each one (DNS service discovery), RabbitMQ consumers compete on the queues.
+# Usage: see autoscale.py.
+services:
+  execution-service:
+    cpus: 0.25
