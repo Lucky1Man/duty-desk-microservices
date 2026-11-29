@@ -2,7 +2,7 @@
 """Minimal horizontal autoscaler for execution-service (Docker Compose), for the thesis demo.
 
 Every 5 s it reads the CPU each healthy execution-service container uses (docker stats, i.e. the cgroup, not
-the JVM's own estimate), relative to its limit (0.25 core, docker-compose.autoscale.yml), and:
+the JVM's own estimate), relative to its limit (0.5 core, docker-compose.autoscale.yml), and:
   - scales out by one instance when the average is above SCALE_OUT (0.70) for 2 checks in a row,
   - scales in by one instance when the average is below SCALE_IN (0.20) for 12 checks in a row (1 min),
   - waits COOLDOWN (45 s) after every change, so a new instance can start and take load first,
@@ -25,7 +25,7 @@ import time
 COMPOSE = ["docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.test.yml",
            "-f", "docker-compose.autoscale.yml"]
 SERVICE = "execution-service"
-CPU_LIMIT = 0.25
+CPU_LIMIT = 0.5
 MIN, MAX = 1, 4
 SCALE_OUT, SCALE_IN = 0.70, 0.20
 OUT_CHECKS, IN_CHECKS = 2, 12
