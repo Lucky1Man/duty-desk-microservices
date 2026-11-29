@@ -99,6 +99,7 @@ docker compose up -d --build --wait
 |---|---|
 | http://localhost/api/v1/... | the API (gateway) |
 | http://localhost:9090 | Prometheus |
+| http://localhost:3000 | Grafana (admin/admin) |
 | http://localhost:15672 | RabbitMQ management (user/password from `.env`, default dutydesk/dutydesk) |
 
 Stop with `docker compose down` (add `-v` to delete all data and the JWT key pair).

@@ -42,10 +42,11 @@ exchanges and queues. Both show as `Exited (0)` in `docker compose ps`; that is 
 |---|---|
 | http://localhost/api/v1/... | the API (gateway, port 80) |
 | http://localhost:9090 | Prometheus |
+| http://localhost:3000 | Grafana (`admin` / `admin`), dashboard "DutyDesk Microservices" |
 | http://localhost:15672 | RabbitMQ management (`dutydesk` / `dutydesk` unless changed in `.env`) |
 
-There is no Grafana in this stack. Use the Prometheus UI (section 5) or point a Grafana instance at
-`http://localhost:9090`.
+The Grafana dashboard has the same panels as the monolith's, split per service; the "Service" selector at
+the top filters them.
 
 **Smoke check:**
 
